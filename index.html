@@ -426,7 +426,7 @@
       margin: 22px 0;
     }
 
-    /* Akan Datang / Next Up Cards */
+    /* Next Up Cards */
     .next-list {
       display: flex;
       flex-direction: column;
@@ -544,7 +544,7 @@
       align-items: center;
       justify-content: center;
       z-index: 999;
-      padding: 20px;
+      padding: 16px;
     }
 
     .modal-backdrop.active {
@@ -555,8 +555,10 @@
       background: #FFF;
       border-radius: var(--radius-lg);
       width: 100%;
-      max-width: 440px;
-      padding: 28px;
+      max-width: 460px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 24px;
       box-shadow: 0 24px 48px rgba(0, 0, 0, 0.2);
     }
 
@@ -574,12 +576,13 @@
 
     .form-control {
       width: 100%;
-      padding: 12px 14px;
-      border-radius: 14px;
+      padding: 11px 13px;
+      border-radius: 13px;
       border: 1.5px solid #E5E7EB;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 500;
       outline: none;
+      background: #FFF;
     }
 
     .form-control:focus {
@@ -589,7 +592,7 @@
     .form-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 10px;
     }
 
     .day-selector {
@@ -616,10 +619,64 @@
       color: #FFF;
     }
 
+    /* Per-Day Custom Timings Container */
+    .day-timings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .day-time-row {
+      background: var(--pill-bg);
+      padding: 10px 12px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .day-time-badge {
+      background: var(--accent-orange);
+      color: #FFF;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 10px;
+      min-width: 48px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .day-time-inputs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .day-time-inputs input[type="time"] {
+      flex: 1;
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1.5px solid #E5E7EB;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #FFF;
+      min-width: 0;
+    }
+
+    .day-time-sep {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
     .modal-actions {
       display: flex;
       gap: 12px;
-      margin-top: 22px;
+      margin-top: 20px;
     }
 
     .btn {
@@ -709,7 +766,7 @@
       <!-- Bottom Split: My Courses & Selected Day's Classes -->
       <div class="bottom-split">
         
-        <!-- My Courses (With Direct Delete Option) -->
+        <!-- My Courses -->
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">My Courses</h2>
@@ -764,7 +821,7 @@
             <div class="promo-action">&#8646;</div>
           </div>
           <div class="promo-title">Master Routine</div>
-          <div class="promo-desc">Add a class once to any weekday and it syncs to all matching dates automatically.</div>
+          <div class="promo-desc">Add a class once with custom timings for each day and sync it across all dates automatically.</div>
         </div>
 
       </div>
@@ -796,19 +853,8 @@
           </div>
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label>Start Time</label>
-            <input type="time" id="startTime" class="form-control" value="09:00" required>
-          </div>
-          <div class="form-group">
-            <label>End Time</label>
-            <input type="time" id="endTime" class="form-control" value="10:15" required>
-          </div>
-        </div>
-
         <div class="form-group">
-          <label>Repeat Every (Select Days of Week)</label>
+          <label>1. Select Days of the Week</label>
           <div class="day-selector" id="daySelector">
             <div class="day-chip" data-day="0">Su</div>
             <div class="day-chip active" data-day="1">Mo</div>
@@ -820,6 +866,12 @@
           </div>
         </div>
 
+        <!-- Dynamic Per-Day Timings -->
+        <div class="form-group">
+          <label>2. Set Time for Each Selected Day</label>
+          <div class="day-timings-list" id="dayTimingsContainer"></div>
+        </div>
+
         <div class="modal-actions">
           <button type="button" class="btn btn-cancel" onclick="closeModal()">Cancel</button>
           <button type="submit" class="btn btn-save">Save to Routine</button>
@@ -829,16 +881,46 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'classsync_master_routine_v1';
+    const STORAGE_KEY = 'classsync_master_routine_v2';
     const COLORS = ['#8B5CF6', '#3B82F6', '#10B981', '#E05A2B', '#14B8A6'];
     const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+    // Each course stores a `schedule` object mapping weekday (0-6) to its own { start, end } time
     const DEFAULT_ROUTINE = [
-      { id: '1', title: 'Data Structures & Algo', teacher: 'Theresa Webb', room: 'Room 402', start: '09:00', end: '10:15', days: [0, 2], color: '#8B5CF6' },
-      { id: '2', title: 'Digital Logic Design', teacher: 'Darrell Steward', room: 'Lab 301', start: '10:30', end: '11:45', days: [1, 3], color: '#3B82F6' },
-      { id: '3', title: 'Object Oriented Prog.', teacher: 'Jane Cooper', room: 'Room 204', start: '12:00', end: '13:15', days: [0, 2, 4], color: '#10B981' },
-      { id: '4', title: 'Circuit Analysis', teacher: 'Eleanor Pena', room: 'Room 501', start: '14:00', end: '15:15', days: [1, 4], color: '#E05A2B' }
+      {
+        id: '1',
+        title: 'Data Structures & Algo',
+        teacher: 'Theresa Webb',
+        room: 'Room 402',
+        schedule: {
+          0: { start: '09:00', end: '10:15' },
+          2: { start: '14:00', end: '16:30' } // Different time on Tuesday (e.g. Lab)
+        },
+        color: '#8B5CF6'
+      },
+      {
+        id: '2',
+        title: 'Digital Logic Design',
+        teacher: 'Darrell Steward',
+        room: 'Lab 301',
+        schedule: {
+          1: { start: '10:30', end: '11:45' },
+          3: { start: '11:45', end: '13:00' }
+        },
+        color: '#3B82F6'
+      },
+      {
+        id: '3',
+        title: 'Object Oriented Prog.',
+        teacher: 'Jane Cooper',
+        room: 'Room 204',
+        schedule: {
+          0: { start: '12:00', end: '13:15' },
+          4: { start: '09:00', end: '11:30' }
+        },
+        color: '#10B981'
+      }
     ];
 
     let routine = loadRoutine();
@@ -866,10 +948,24 @@
       return `${String(h).padStart(2, '0')}:${mStr}${ampm}`;
     }
 
+    // Helper to get sorted day numbers [0..6] for a course
+    function getCourseDays(course) {
+      if (course.schedule) {
+        return Object.keys(course.schedule).map(Number).sort((a, b) => a - b);
+      }
+      return course.days || [];
+    }
+
+    // Get all classes occurring on a specific weekday (0 = Sunday ... 6 = Saturday) with that day's specific time
     function getClassesForWeekday(dayOfWeek) {
       return routine
-        .filter(item => item.days.includes(dayOfWeek))
-        .sort((a, b) => a.start.localeCompare(b.start));
+        .filter(item => item.schedule && item.schedule[dayOfWeek])
+        .map(item => ({
+          ...item,
+          dayStart: item.schedule[dayOfWeek].start,
+          dayEnd: item.schedule[dayOfWeek].end
+        }))
+        .sort((a, b) => a.dayStart.localeCompare(b.dayStart));
     }
 
     function renderCalendar() {
@@ -952,7 +1048,7 @@
           <div class="event-left">
             <div class="event-bar" style="background: ${c.color}"></div>
             <div style="min-width:0;">
-              <div class="event-time">${formatTime12(c.start)} - ${formatTime12(c.end)} &bull; ${c.room}</div>
+              <div class="event-time">${formatTime12(c.dayStart)} - ${formatTime12(c.dayEnd)} &bull; ${c.room}</div>
               <div class="event-title">${c.title}</div>
             </div>
           </div>
@@ -962,7 +1058,6 @@
       });
     }
 
-    // Render Courses & Teachers Pill List with Delete Button on Every Course
     function renderCoursesList() {
       const container = document.getElementById('coursesList');
       const clearBtn = document.getElementById('clearAllBtn');
@@ -977,7 +1072,8 @@
 
       routine.forEach(c => {
         const initials = c.teacher.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-        const daysLabel = c.days.map(d => DAY_NAMES[d].slice(0, 2)).join(', ');
+        const days = getCourseDays(c);
+        const daysLabel = days.map(d => DAY_NAMES[d].slice(0, 2)).join(', ');
         const pill = document.createElement('div');
         pill.className = 'teacher-pill';
         pill.innerHTML = `
@@ -1031,7 +1127,7 @@
             </div>
             <div style="min-width:0;">
               <div class="next-title">${c.title}</div>
-              <div class="next-meta">${c.room} &bull; ${c.dayLabel}, ${formatTime12(c.start)}</div>
+              <div class="next-meta">${c.room} &bull; ${c.dayLabel}, ${formatTime12(c.dayStart)}</div>
             </div>
           </div>
           <span style="color:var(--text-muted); font-weight:700;">&#10095;</span>
@@ -1042,7 +1138,7 @@
 
     function renderStatsAndChart() {
       document.getElementById('totalCoursesCount').textContent = routine.length;
-      const totalWeeklySessions = routine.reduce((acc, c) => acc + c.days.length, 0);
+      const totalWeeklySessions = routine.reduce((acc, c) => acc + getCourseDays(c).length, 0);
       document.getElementById('weeklyClassesCount').textContent = totalWeeklySessions;
 
       const counts = [0, 1, 2, 3, 4, 5, 6].map(d => getClassesForWeekday(d).length);
@@ -1060,11 +1156,59 @@
       document.getElementById('chartArea').setAttribute('d', `${pathD} L ${xs[6]} 160 L ${xs[0]} 160 Z`);
     }
 
+    // Dynamically render start & end time inputs for each selected weekday
+    function renderDayTimeInputs() {
+      const container = document.getElementById('dayTimingsContainer');
+      const existingValues = {};
+
+      // Preserve any times the user already entered before toggling another day
+      container.querySelectorAll('.day-time-row').forEach(row => {
+        const day = row.dataset.day;
+        existingValues[day] = {
+          start: row.querySelector('.day-start').value,
+          end: row.querySelector('.day-end').value
+        };
+      });
+
+      const activeDays = Array.from(document.querySelectorAll('.day-chip.active'))
+        .map(el => parseInt(el.dataset.day, 10))
+        .sort((a, b) => a - b);
+
+      container.innerHTML = '';
+
+      if (activeDays.length === 0) {
+        container.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted); padding:8px 0;">Select at least one day above to set its class time.</div>`;
+        return;
+      }
+
+      activeDays.forEach(day => {
+        const startVal = existingValues[day]?.start || '09:00';
+        const endVal = existingValues[day]?.end || '10:15';
+
+        const row = document.createElement('div');
+        row.className = 'day-time-row';
+        row.dataset.day = day;
+        row.innerHTML = `
+          <div class="day-time-badge">${DAY_NAMES[day]}</div>
+          <div class="day-time-inputs">
+            <input type="time" class="day-start" value="${startVal}" required>
+            <span class="day-time-sep">to</span>
+            <input type="time" class="day-end" value="${endVal}" required>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
     document.querySelectorAll('.day-chip').forEach(chip => {
-      chip.addEventListener('click', () => chip.classList.toggle('active'));
+      chip.addEventListener('click', () => {
+        chip.classList.toggle('active');
+        renderDayTimeInputs();
+      });
     });
 
     function openModal() {
+      renderDayTimeInputs();
       document.getElementById('classModal').classList.add('active');
     }
 
@@ -1074,22 +1218,28 @@
 
     function saveNewClass(e) {
       e.preventDefault();
-      const selectedDays = Array.from(document.querySelectorAll('.day-chip.active'))
-        .map(el => parseInt(el.dataset.day, 10));
+      const timeRows = document.querySelectorAll('#dayTimingsContainer .day-time-row');
 
-      if (selectedDays.length === 0) {
+      if (timeRows.length === 0) {
         alert('Please select at least one day of the week!');
         return;
       }
+
+      const schedule = {};
+      timeRows.forEach(row => {
+        const day = parseInt(row.dataset.day, 10);
+        schedule[day] = {
+          start: row.querySelector('.day-start').value,
+          end: row.querySelector('.day-end').value
+        };
+      });
 
       const newEntry = {
         id: Date.now().toString(),
         title: document.getElementById('courseTitle').value.trim(),
         teacher: document.getElementById('teacherName').value.trim(),
         room: document.getElementById('roomTag').value.trim(),
-        start: document.getElementById('startTime').value,
-        end: document.getElementById('endTime').value,
-        days: selectedDays,
+        schedule: schedule,
         color: COLORS[routine.length % COLORS.length]
       };
 
@@ -1099,7 +1249,6 @@
       closeModal();
     }
 
-    // Delete a single course with confirmation
     function deleteClass(id) {
       const target = routine.find(item => item.id === id);
       if (!target) return;
@@ -1110,7 +1259,6 @@
       }
     }
 
-    // Clear all courses at once
     function clearAllCourses() {
       if (confirm('Are you sure you want to delete ALL courses from your routine?')) {
         routine = [];
